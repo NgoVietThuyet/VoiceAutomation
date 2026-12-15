@@ -63,6 +63,7 @@ async def _resolve_media(
     author: Optional[str],
     duration: Optional[float],
 ):
+    direct_error: Optional[str] = None
     if direct_media_url:
         try:
             return await download_direct_media_url(
@@ -71,9 +72,14 @@ async def _resolve_media(
                 author=author,
                 duration=duration,
             )
-        except Exception:
-            pass
-    return await download_tiktok_media(tiktok_url)
+        except Exception as exc:
+            direct_error = f"DirectCDN: {exc}"
+    try:
+        return await download_tiktok_media(tiktok_url)
+    except Exception as exc:
+        if direct_error:
+            raise RuntimeError(f"{direct_error} | {exc}") from exc
+        raise
 
 
 @app.post("/api/transcribe-url", response_model=TranscribeResponse, tags=["Pipeline"])

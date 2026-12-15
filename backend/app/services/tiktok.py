@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import asyncio
 from dataclasses import dataclass
 import os
@@ -20,7 +22,7 @@ except Exception:
 
 TIKTOK_HOST_PATTERN = re.compile(r"(^|\.)tiktok\.com$", re.IGNORECASE)
 ALLOWED_CDN_PATTERN = re.compile(
-    r"(tiktokcdn|tikwm\.com|tiktokv\.com|muscdn\.com|byteoversea\.com|ibytedtos\.com|tiktok\.com)$",
+    r"(tiktokcdn[-a-z0-9]*\.com|tikwm\.com|tiktokv\.com|muscdn\.com|byteoversea\.com|ibytedtos\.com|tiktok\.com)$",
     re.IGNORECASE,
 )
 
