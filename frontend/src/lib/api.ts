@@ -49,7 +49,10 @@ export const DEFAULT_PROMPT =
 export const DEFAULT_ADAM_VOICE_ID = 'pNInz6obpgDQGcFmaJgB'
 
 export const API_BASE_URL = (
-  import.meta.env.VITE_API_URL || 'http://localhost:8000'
+  import.meta.env.VITE_API_URL ||
+  (import.meta.env.PROD
+    ? 'https://voiceautomation.onrender.com'
+    : 'http://localhost:8000')
 ).replace(/\/+$/, '')
 
 function buildHeaders(

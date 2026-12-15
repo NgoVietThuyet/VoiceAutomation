@@ -37,16 +37,34 @@ async def synthesize_speech(
         "Content-Type": "application/json",
         "Accept": "audio/mpeg",
     }
-    payload = {
-        "text": text.strip(),
-        "model_id": resolved_model_id,
-        "voice_settings": {
+
+    if resolved_model_id == "eleven_v3":
+        # ElevenLabs v3 requires discrete stability values: 0.0 (Creative), 0.5 (Natural), 1.0 (Robust)
+        # and does not use v2-only parameters like style or use_speaker_boost.
+        if vs.stability < 0.25:
+            v3_stability = 0.0
+        elif vs.stability < 0.75:
+            v3_stability = 0.5
+        else:
+            v3_stability = 1.0
+
+        voice_settings_dict: dict[str, object] = {
+            "stability": v3_stability,
+            "similarity_boost": vs.similarity_boost,
+        }
+    else:
+        voice_settings_dict = {
             "stability": vs.stability,
             "similarity_boost": vs.similarity_boost,
             "style": vs.style,
             "use_speaker_boost": vs.use_speaker_boost,
             "speed": vs.speed,
-        },
+        }
+
+    payload = {
+        "text": text.strip(),
+        "model_id": resolved_model_id,
+        "voice_settings": voice_settings_dict,
     }
 
     async with httpx.AsyncClient(timeout=120.0) as client:

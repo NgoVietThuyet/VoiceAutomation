@@ -4,12 +4,14 @@ import {
   CheckCircle2,
   Copy,
   Download,
+  Eye,
   FileAudio,
   History,
   KeyRound,
   Link2,
   Loader2,
   Mic,
+  Pencil,
   RefreshCw,
   Settings2,
   Sparkles,
@@ -52,9 +54,24 @@ const STORAGE_KEYS = {
   geminiKey: 'va_gemini_key',
   elevenKey: 'va_eleven_key',
   voiceId: 'va_voice_id',
-  modelId: 'va_model_id',
+  modelId: 'va_model_id_v3',
   geminiModel: 'va_gemini_model',
 }
+
+const QUICK_EMOTION_TAGS = [
+  '[questioning]',
+  '[dramatically]',
+  '[concerned]',
+  '[confidently]',
+  '[reassuringly]',
+  '[explaining]',
+  '[pleased]',
+  '[encouragingly]',
+  '[warmly]',
+  '[firmly]',
+  '[whispers]',
+  '[sighs]',
+]
 
 export default function App() {
   // Backend connection state
@@ -79,8 +96,10 @@ export default function App() {
     () => localStorage.getItem(STORAGE_KEYS.voiceId) || DEFAULT_ADAM_VOICE_ID,
   )
   const [elevenModelId, setElevenModelId] = useState(
-    () => localStorage.getItem(STORAGE_KEYS.modelId) || 'eleven_multilingual_v2',
+    () => localStorage.getItem(STORAGE_KEYS.modelId) || 'eleven_v3',
   )
+  const [scriptViewMode, setScriptViewMode] = useState<'preview' | 'edit'>('edit')
+  const scriptTextareaRef = useRef<HTMLTextAreaElement>(null)
   const [voiceSettings, setVoiceSettings] = useState<VoiceSettings>({
     stability: 0.5,
     similarity_boost: 0.75,
@@ -228,6 +247,7 @@ export default function App() {
       })
       setTranscript(res.transcript)
       setRewrittenText(res.rewritten_text)
+      setScriptViewMode('preview')
       setStage('done')
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Đã xảy ra lỗi khi xử lý.')
@@ -246,6 +266,7 @@ export default function App() {
     try {
       const res = await rewriteTranscript(transcript, prompt, geminiModel, apiKeys)
       setRewrittenText(res.rewritten_text)
+      setScriptViewMode('preview')
       setStage('done')
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Lỗi khi viết lại kịch bản.')
@@ -310,6 +331,7 @@ export default function App() {
         })
         setTranscript(res.transcript)
         setRewrittenText(res.rewritten_text)
+      setScriptViewMode('preview')
 
         setStage('synthesizing')
         const blob = await generateSpeech(
@@ -359,6 +381,7 @@ export default function App() {
       })
       setTranscript(res.transcript)
       setRewrittenText(res.rewritten_text)
+      setScriptViewMode('preview')
       const url = base64ToBlobUrl(res.audio_base64, res.audio_mime_type)
       setAudioUrl(url)
       pushHistory(
@@ -378,6 +401,26 @@ export default function App() {
     await navigator.clipboard.writeText(text)
     setCopiedField(field)
     setTimeout(() => setCopiedField(null), 1500)
+  }
+
+  const handleInsertEmotionTag = (tag: string) => {
+    setScriptViewMode('edit')
+    const el = scriptTextareaRef.current
+    if (!el) {
+      setRewrittenText((prev) => (prev ? `${prev}\n\n${tag} ` : `${tag} `))
+      return
+    }
+    const start = el.selectionStart ?? rewrittenText.length
+    const end = el.selectionEnd ?? rewrittenText.length
+    const insertion = `${tag} `
+    const next =
+      rewrittenText.slice(0, start) + insertion + rewrittenText.slice(end)
+    setRewrittenText(next)
+    requestAnimationFrame(() => {
+      el.focus()
+      const pos = start + insertion.length
+      el.setSelectionRange(pos, pos)
+    })
   }
 
   const stageLabel: Record<PipelineStage, string> = {
@@ -698,11 +741,37 @@ export default function App() {
 
                 {/* Rewritten Adam Dominant Text */}
                 <div className="flex flex-col">
-                  <div className="mb-1.5 flex items-center justify-between">
+                  <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                     <label className="text-xs font-medium text-indigo-300">
-                      Kịch bản giọng Adam (có thể sửa trước khi đọc)
+                      Kịch bản giọng Adam (kèm thẻ cảm xúc Eleven v3)
                     </label>
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-2">
+                      <div className="flex rounded-md border border-slate-800 bg-slate-950 p-0.5 text-[11px]">
+                        <button
+                          type="button"
+                          onClick={() => setScriptViewMode('preview')}
+                          className={`flex items-center gap-1 rounded px-2 py-0.5 transition ${
+                            scriptViewMode === 'preview'
+                              ? 'bg-indigo-600 text-white'
+                              : 'text-slate-400 hover:text-slate-200'
+                          }`}
+                        >
+                          <Eye className="h-3 w-3" />
+                          Xem thẻ
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setScriptViewMode('edit')}
+                          className={`flex items-center gap-1 rounded px-2 py-0.5 transition ${
+                            scriptViewMode === 'edit'
+                              ? 'bg-indigo-600 text-white'
+                              : 'text-slate-400 hover:text-slate-200'
+                          }`}
+                        >
+                          <Pencil className="h-3 w-3" />
+                          Sửa
+                        </button>
+                      </div>
                       <span className="text-xs text-slate-500">
                         {rewrittenText.length} ký tự
                       </span>
@@ -720,13 +789,60 @@ export default function App() {
                       </button>
                     </div>
                   </div>
-                  <textarea
-                    rows={8}
-                    value={rewrittenText}
-                    onChange={(e) => setRewrittenText(e.target.value)}
-                    placeholder="Kịch bản giọng Adam Dominant xưng hô vợ chồng sẽ hiện ở đây..."
-                    className="w-full flex-1 rounded-xl border border-indigo-500/40 bg-slate-950 p-3.5 text-sm leading-relaxed text-white placeholder-slate-600 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-                  />
+
+                  {/* Quick Emotion Tags Bar */}
+                  <div className="mb-2 flex flex-wrap gap-1.5">
+                    {QUICK_EMOTION_TAGS.map((tag) => (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() => handleInsertEmotionTag(tag)}
+                        title={`Chèn thẻ ${tag}`}
+                        className="rounded-md border border-indigo-500/30 bg-indigo-500/10 px-2 py-0.5 font-mono text-[11px] text-indigo-300 transition hover:border-indigo-400 hover:bg-indigo-500/20 hover:text-white"
+                      >
+                        {tag}
+                      </button>
+                    ))}
+                  </div>
+
+                  {scriptViewMode === 'preview' && rewrittenText ? (
+                    <div
+                      onClick={() => setScriptViewMode('edit')}
+                      title="Bấm để chuyển sang chế độ chỉnh sửa"
+                      className="min-h-[210px] flex-1 cursor-text space-y-3 overflow-y-auto rounded-xl border border-indigo-500/40 bg-slate-950 p-4 text-sm leading-relaxed text-slate-100"
+                    >
+                      {rewrittenText
+                        .split(/\n+/)
+                        .filter((line) => line.trim().length > 0)
+                        .map((line, idx) => (
+                          <p key={idx} className="leading-relaxed">
+                            {line
+                              .split(/(\[[a-zA-Z0-9_\s-]+\])/g)
+                              .map((part, pIdx) =>
+                                /^\[[a-zA-Z0-9_\s-]+\]$/.test(part) ? (
+                                  <span
+                                    key={pIdx}
+                                    className="mr-1.5 inline-block rounded-md border border-indigo-400/30 bg-indigo-500/20 px-1.5 py-0.5 font-mono text-xs font-medium text-indigo-200"
+                                  >
+                                    {part}
+                                  </span>
+                                ) : (
+                                  <span key={pIdx}>{part}</span>
+                                ),
+                              )}
+                          </p>
+                        ))}
+                    </div>
+                  ) : (
+                    <textarea
+                      ref={scriptTextareaRef}
+                      rows={9}
+                      value={rewrittenText}
+                      onChange={(e) => setRewrittenText(e.target.value)}
+                      placeholder="[questioning] Kịch bản giọng Adam Dominant kèm thẻ cảm xúc sẽ hiện ở đây..."
+                      className="w-full flex-1 rounded-xl border border-indigo-500/40 bg-slate-950 p-3.5 text-sm leading-relaxed text-white placeholder-slate-600 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                    />
+                  )}
                 </div>
               </div>
 
@@ -855,69 +971,132 @@ export default function App() {
                     onChange={(e) => setElevenModelId(e.target.value)}
                     className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none"
                   >
+                    <option value="eleven_v3">
+                      Eleven v3 (Khuyên dùng — Tiếng Việt & thẻ [emotion])
+                    </option>
                     <option value="eleven_multilingual_v2">
-                      Eleven Multilingual v2 (Tốt nhất cho tiếng Việt)
+                      Eleven Multilingual v2
                     </option>
                     <option value="eleven_flash_v2_5">
                       Eleven Flash v2.5 (Nhanh, tiết kiệm credit)
                     </option>
                     <option value="eleven_turbo_v2_5">
-                      Eleven Turbo v2.5 (Cân bằng tốc độ & chất lượng)
+                      Eleven Turbo v2.5
                     </option>
                   </select>
                 </div>
 
-                <SliderField
-                  label="Stability (Độ ổn định)"
-                  value={voiceSettings.stability}
-                  min={0}
-                  max={1}
-                  step={0.05}
-                  onChange={(v) =>
-                    setVoiceSettings((s) => ({ ...s, stability: v }))
-                  }
-                />
-                <SliderField
-                  label="Similarity Boost (Độ giống giọng gốc)"
-                  value={voiceSettings.similarity_boost}
-                  min={0}
-                  max={1}
-                  step={0.05}
-                  onChange={(v) =>
-                    setVoiceSettings((s) => ({ ...s, similarity_boost: v }))
-                  }
-                />
-                <SliderField
-                  label="Style Exaggeration (Nhấn nhá cảm xúc)"
-                  value={voiceSettings.style}
-                  min={0}
-                  max={1}
-                  step={0.05}
-                  onChange={(v) => setVoiceSettings((s) => ({ ...s, style: v }))}
-                />
-                <SliderField
-                  label="Speed (Tốc độ đọc)"
-                  value={voiceSettings.speed}
-                  min={0.7}
-                  max={1.2}
-                  step={0.05}
-                  onChange={(v) => setVoiceSettings((s) => ({ ...s, speed: v }))}
-                />
+                {elevenModelId === 'eleven_v3' ? (
+                  <>
+                    <div>
+                      <label className="mb-1.5 block text-slate-400">
+                        Stability (Chế độ cảm xúc Eleven v3)
+                      </label>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {[
+                          { label: 'Creative', val: 0.0 },
+                          { label: 'Natural', val: 0.5 },
+                          { label: 'Robust', val: 1.0 },
+                        ].map((opt) => {
+                          const active =
+                            (opt.val === 0.0 && voiceSettings.stability < 0.25) ||
+                            (opt.val === 0.5 &&
+                              voiceSettings.stability >= 0.25 &&
+                              voiceSettings.stability < 0.75) ||
+                            (opt.val === 1.0 && voiceSettings.stability >= 0.75)
+                          return (
+                            <button
+                              key={opt.label}
+                              type="button"
+                              onClick={() =>
+                                setVoiceSettings((s) => ({
+                                  ...s,
+                                  stability: opt.val,
+                                }))
+                              }
+                              className={`rounded-lg border px-2 py-1.5 text-xs font-medium transition ${
+                                active
+                                  ? 'border-indigo-500 bg-indigo-600 text-white'
+                                  : 'border-slate-700 bg-slate-950 text-slate-300 hover:border-slate-600'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
 
-                <label className="flex items-center justify-between pt-1">
-                  <span className="text-slate-300">Speaker Boost</span>
-                  <input
-                    type="checkbox"
-                    checked={voiceSettings.use_speaker_boost}
-                    onChange={(e) =>
-                      setVoiceSettings((s) => ({
-                        ...s,
-                        use_speaker_boost: e.target.checked,
-                      }))
-                    }
-                    className="h-4 w-4 accent-indigo-500"
-                  />
-                </label>
+                    <SliderField
+                      label="Similarity Boost (Độ giống giọng gốc)"
+                      value={voiceSettings.similarity_boost}
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      onChange={(v) =>
+                        setVoiceSettings((s) => ({ ...s, similarity_boost: v }))
+                      }
+                    />
+                  </>
+                ) : (
+                  <>
+                    <SliderField
+                      label="Stability (Độ ổn định)"
+                      value={voiceSettings.stability}
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      onChange={(v) =>
+                        setVoiceSettings((s) => ({ ...s, stability: v }))
+                      }
+                    />
+                    <SliderField
+                      label="Similarity Boost (Độ giống giọng gốc)"
+                      value={voiceSettings.similarity_boost}
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      onChange={(v) =>
+                        setVoiceSettings((s) => ({ ...s, similarity_boost: v }))
+                      }
+                    />
+                    <SliderField
+                      label="Style Exaggeration (Nhấn nhá cảm xúc)"
+                      value={voiceSettings.style}
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      onChange={(v) =>
+                        setVoiceSettings((s) => ({ ...s, style: v }))
+                      }
+                    />
+                    <SliderField
+                      label="Speed (Tốc độ đọc)"
+                      value={voiceSettings.speed}
+                      min={0.7}
+                      max={1.2}
+                      step={0.05}
+                      onChange={(v) =>
+                        setVoiceSettings((s) => ({ ...s, speed: v }))
+                      }
+                    />
+
+                    <label className="flex items-center justify-between pt-1">
+                      <span className="text-slate-300">Speaker Boost</span>
+                      <input
+                        type="checkbox"
+                        checked={voiceSettings.use_speaker_boost}
+                        onChange={(e) =>
+                          setVoiceSettings((s) => ({
+                            ...s,
+                            use_speaker_boost: e.target.checked,
+                          }))
+                        }
+                        className="h-4 w-4 accent-indigo-500"
+                      />
+                    </label>
+                  </>
+                )}
               </div>
             </section>
 

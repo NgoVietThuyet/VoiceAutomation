@@ -16,6 +16,6 @@ services:
       - key: ELEVENLABS_DEFAULT_VOICE_ID
         value: pNInz6obpgDQGcFmaJgB
       - key: ELEVENLABS_DEFAULT_MODEL_ID
-        value: eleven_multilingual_v2
+        value: eleven_v3
       - key: ALLOWED_ORIGINS
-        value: http://localhost:5173
+        value: https://voice-automation-tau.vercel.app,http://localhost:5173

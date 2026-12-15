@@ -20,9 +20,14 @@ class Settings(BaseSettings):
     elevenlabs_api_key: str = ""
     # Adam (Dominant, Firm) default voice ID on ElevenLabs
     elevenlabs_default_voice_id: str = "pNInz6obpgDQGcFmaJgB"
-    elevenlabs_default_model_id: str = "eleven_multilingual_v2"
+    elevenlabs_default_model_id: str = "eleven_v3"
 
-    allowed_origins: str = "http://localhost:5173,http://localhost:3000"
+    allowed_origins: str = (
+        "https://voice-automation-tau.vercel.app,"
+        "http://localhost:5173,"
+        "http://127.0.0.1:5173,"
+        "http://localhost:3000"
+    )
 
     @property
     def cors_origins(self) -> list[str]:
