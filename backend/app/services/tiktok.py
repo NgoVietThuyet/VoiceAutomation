@@ -19,6 +19,73 @@ except Exception:
 
 
 TIKTOK_HOST_PATTERN = re.compile(r"(^|\.)tiktok\.com$", re.IGNORECASE)
+ALLOWED_CDN_PATTERN = re.compile(
+    r"(tiktokcdn|tikwm\.com|tiktokv\.com|muscdn\.com|byteoversea\.com|ibytedtos\.com|tiktok\.com)$",
+    re.IGNORECASE,
+)
+
+
+def _download_direct_media_sync(
+    direct_url: str,
+    title: Optional[str] = None,
+    author: Optional[str] = None,
+    duration: Optional[float] = None,
+) -> DownloadedMedia:
+    parsed = urlparse(direct_url.strip())
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise ValueError("Direct media URL không hợp lệ.")
+    if not ALLOWED_CDN_PATTERN.search(parsed.hostname):
+        raise ValueError(f"Host không được phép: {parsed.hostname}")
+
+    resp = cffi_requests.get(
+        direct_url.strip(),
+        impersonate="chrome",
+        timeout=45,
+        headers={"Referer": "https://www.tiktok.com/"},
+    )
+    resp.raise_for_status()
+    raw_bytes = resp.content
+    if not raw_bytes:
+        raise RuntimeError("File video tải từ CDN bị rỗng.")
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        video_path = Path(tmpdir) / "tiktok_video.mp4"
+        audio_path = Path(tmpdir) / "tiktok_audio.mp3"
+        video_path.write_bytes(raw_bytes)
+
+        if _extract_audio_with_ffmpeg(video_path, audio_path):
+            return DownloadedMedia(
+                data=audio_path.read_bytes(),
+                mime_type="audio/mpeg",
+                title=title,
+                author=author,
+                duration=duration,
+                source_method="browser-tikwm+ffmpeg",
+            )
+
+    content_type = resp.headers.get("content-type", "video/mp4").split(";")[0].strip()
+    if not content_type.startswith(("audio/", "video/")):
+        content_type = "video/mp4"
+
+    return DownloadedMedia(
+        data=raw_bytes,
+        mime_type=content_type,
+        title=title,
+        author=author,
+        duration=duration,
+        source_method="browser-tikwm",
+    )
+
+
+async def download_direct_media_url(
+    direct_url: str,
+    title: Optional[str] = None,
+    author: Optional[str] = None,
+    duration: Optional[float] = None,
+) -> DownloadedMedia:
+    return await asyncio.to_thread(
+        _download_direct_media_sync, direct_url, title, author, duration
+    )
 
 
 @dataclass

@@ -19,7 +19,7 @@ from app.schemas import (
 )
 from app.services.elevenlabs import list_voices, synthesize_speech
 from app.services.gemini import rewrite_only, transcribe_and_rewrite_media
-from app.services.tiktok import download_tiktok_media
+from app.services.tiktok import download_direct_media_url, download_tiktok_media
 
 
 app = FastAPI(
@@ -56,13 +56,39 @@ def health_check():
     )
 
 
+async def _resolve_media(
+    tiktok_url: str,
+    direct_media_url: Optional[str],
+    title: Optional[str],
+    author: Optional[str],
+    duration: Optional[float],
+):
+    if direct_media_url:
+        try:
+            return await download_direct_media_url(
+                direct_url=direct_media_url,
+                title=title,
+                author=author,
+                duration=duration,
+            )
+        except Exception:
+            pass
+    return await download_tiktok_media(tiktok_url)
+
+
 @app.post("/api/transcribe-url", response_model=TranscribeResponse, tags=["Pipeline"])
 async def transcribe_from_tiktok_url(
     body: TranscribeUrlRequest,
     x_gemini_api_key: Optional[str] = Header(default=None),
 ):
     try:
-        media = await download_tiktok_media(body.tiktok_url)
+        media = await _resolve_media(
+            tiktok_url=body.tiktok_url,
+            direct_media_url=body.direct_media_url,
+            title=body.media_title,
+            author=body.media_author,
+            duration=body.media_duration,
+        )
         result = await asyncio.to_thread(
             transcribe_and_rewrite_media,
             media_bytes=media.data,
@@ -180,7 +206,13 @@ async def full_pipeline_endpoint(
     x_elevenlabs_api_key: Optional[str] = Header(default=None),
 ):
     try:
-        media = await download_tiktok_media(body.tiktok_url)
+        media = await _resolve_media(
+            tiktok_url=body.tiktok_url,
+            direct_media_url=body.direct_media_url,
+            title=body.media_title,
+            author=body.media_author,
+            duration=body.media_duration,
+        )
         gemini_result = await asyncio.to_thread(
             transcribe_and_rewrite_media,
             media_bytes=media.data,

@@ -89,12 +89,54 @@ export async function checkHealth(): Promise<HealthInfo> {
   return resp.json()
 }
 
+interface BrowserResolvedTikTok {
+  direct_media_url?: string
+  media_title?: string
+  media_author?: string
+  media_duration?: number
+}
+
+async function resolveTikTokViaBrowser(
+  tiktokUrl: string,
+): Promise<BrowserResolvedTikTok> {
+  try {
+    const resp = await fetch(
+      `https://www.tikwm.com/api/?url=${encodeURIComponent(tiktokUrl)}&hd=0`,
+    )
+    if (!resp.ok) return {}
+    const payload = await resp.json()
+    if (payload?.code !== 0 || !payload?.data) return {}
+
+    const info = payload.data
+    let mediaUrl: string | undefined = info.play || info.wmplay
+    if (!mediaUrl && Array.isArray(info.images) && info.images.length > 0) {
+      mediaUrl = info.music
+    }
+    if (!mediaUrl) return {}
+    if (mediaUrl.startsWith('/')) {
+      mediaUrl = `https://www.tikwm.com${mediaUrl}`
+    }
+
+    return {
+      direct_media_url: mediaUrl,
+      media_title: info.title || undefined,
+      media_author:
+        info.author?.nickname || info.author?.unique_id || undefined,
+      media_duration:
+        typeof info.duration === 'number' ? info.duration : undefined,
+    }
+  } catch {
+    return {}
+  }
+}
+
 export async function transcribeFromUrl(
   tiktokUrl: string,
   prompt: string,
   geminiModel: string,
   keys?: ApiKeysOverride,
 ): Promise<TranscribeResult> {
+  const resolved = await resolveTikTokViaBrowser(tiktokUrl)
   const resp = await fetch(`${API_BASE_URL}/api/transcribe-url`, {
     method: 'POST',
     headers: buildHeaders(keys, 'application/json'),
@@ -102,6 +144,7 @@ export async function transcribeFromUrl(
       tiktok_url: tiktokUrl,
       prompt,
       gemini_model: geminiModel || undefined,
+      ...resolved,
     }),
   })
   if (!resp.ok) throw new Error(await parseError(resp))
@@ -179,6 +222,7 @@ export async function runFullPipeline(
   voiceSettings: VoiceSettings,
   keys?: ApiKeysOverride,
 ): Promise<FullPipelineResult> {
+  const resolved = await resolveTikTokViaBrowser(tiktokUrl)
   const resp = await fetch(`${API_BASE_URL}/api/pipeline`, {
     method: 'POST',
     headers: buildHeaders(keys, 'application/json'),
@@ -189,6 +233,7 @@ export async function runFullPipeline(
       voice_id: voiceId,
       model_id: modelId,
       voice_settings: voiceSettings,
+      ...resolved,
     }),
   })
   if (!resp.ok) throw new Error(await parseError(resp))

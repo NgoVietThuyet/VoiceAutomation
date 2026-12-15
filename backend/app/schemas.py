@@ -16,6 +16,10 @@ class TranscribeUrlRequest(BaseModel):
     tiktok_url: str = Field(..., min_length=8, description="Link video TikTok")
     prompt: str = Field(default=DEFAULT_REWRITE_PROMPT)
     gemini_model: Optional[str] = Field(default=None)
+    direct_media_url: Optional[str] = Field(default=None)
+    media_title: Optional[str] = Field(default=None)
+    media_author: Optional[str] = Field(default=None)
+    media_duration: Optional[float] = Field(default=None)
 
 
 class RewriteTextRequest(BaseModel):
@@ -47,6 +51,10 @@ class FullPipelineRequest(BaseModel):
     voice_id: str = Field(default=settings.elevenlabs_default_voice_id)
     model_id: str = Field(default=settings.elevenlabs_default_model_id)
     voice_settings: VoiceSettingsPayload = Field(default_factory=VoiceSettingsPayload)
+    direct_media_url: Optional[str] = Field(default=None)
+    media_title: Optional[str] = Field(default=None)
+    media_author: Optional[str] = Field(default=None)
+    media_duration: Optional[float] = Field(default=None)
 
 
 class FullPipelineResponse(BaseModel):
