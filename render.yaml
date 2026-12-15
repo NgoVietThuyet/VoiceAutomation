@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: voice-automation-api
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: ELEVENLABS_API_KEY
+        sync: false
+      - key: ELEVENLABS_DEFAULT_VOICE_ID
+        value: pNInz6obpgDQGcFmaJgB
+      - key: ELEVENLABS_DEFAULT_MODEL_ID
+        value: eleven_multilingual_v2
+      - key: ALLOWED_ORIGINS
+        value: http://localhost:5173

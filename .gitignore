@@ -1,0 +1,10 @@
+# Root gitignore
+.DS_Store
+Thumbs.db
+.env
+.env.local
+backend/.venv/
+backend/venv/
+backend/__pycache__/
+frontend/node_modules/
+frontend/dist/
